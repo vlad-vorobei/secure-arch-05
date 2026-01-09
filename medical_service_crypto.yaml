@@ -1,0 +1,36 @@
+service_name: "med-records-core"
+security_level: "high_compliance_hipaa"
+
+database_encryption:
+  # Шифрування колонок з чутливими даними (PII/PHI) на рівні застосунку
+  enabled: true
+  algorithm: AES-256-GCM
+  key_management:
+    provider: "AWS_KMS" # або Vault
+    key_rotation: "90d" # Регулярна ротація ключів кожні 90 днів
+    cache_ttl_seconds: 300 # Кешування DEK для швидкодії, але не надовго
+  fields_to_encrypt:
+    - "patient_ssn"
+    - "diagnosis_text"
+    - "medication_list"
+
+transport_security:
+  protocol: TLS
+  min_version: "1.3"
+  # Використовуємо лише сильні шифр-сьюти
+  ciphers:
+    - "TLS_AES_256_GCM_SHA384"
+    - "TLS_CHACHA20_POLY1305_SHA256"
+  # Mutual TLS для спілкування між мікросервісами (Zero Trust)
+  mtls_enabled: true
+
+audit_logging:
+  # Захист логів від підробки
+  signing_algorithm: HMAC-SHA256
+  integrity_check: true
+
+auth_tokens:
+  type: JWT
+  algorithm: ES256 # ECDSA з кривою P-256
+  access_token_ttl: 900 # 15 хвилин (коротке життя токена зменшує ризики при крадіжці)
+  refresh_token_encryption: true # Refresh токени в базі зберігаються зашифрованими

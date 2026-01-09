@@ -1,0 +1,55 @@
+jwt:
+  # Використовуємо асиметричне шифрування на еліптичних кривих (швидше і безпечніше за RSA)
+  algorithm: ES256
+  # Примусова перевірка підпису, щоб уникнути підробок
+  verify_signature: true
+  claims:
+    # Перевірка терміну дії токена обов'язкова
+    exp_required: true
+    # Перевірка отримувача токена (audience) запобігає використанню токена в іншому сервісі
+    aud_check: true
+  keys:
+    # Ключі НЕ зберігаються в файлі. Вони завантажуються зі змінних середовища або KMS
+    public_key_path: ${ENV_JWT_PUBLIC_KEY_PATH}
+    private_key_path: ${ENV_JWT_PRIVATE_KEY_PATH}
+
+passwords:
+  # Argon2id — переможець конкурсу Password Hashing Competition, стійкий до GPU/ASIC атак
+  hash_function: argon2id
+  # Конфігурація параметрів Argon2id
+  params:
+    version: 0x13                        # Поточна специфікація Argon2
+    salt_length_bytes: 16                # Довжина випадкової солі
+    hash_length_bytes: 32                # Довжина хешу
+    time_cost: 4                         # Кількість ітерацій
+    memory_cost_kib: 65536               # Пам’ять у KiB (64 MiB)
+    parallelism: 2                       # Ступінь паралелізму
+
+  # Де зберігати / генерувати pepper
+  pepper_source: env_or_kms              # Джерело pepper
+
+  # Сіль генерується випадково для кожного пароля
+  salt_strategy: random_unique_per_user
+
+encryption:
+  # AES-GCM забезпечує і конфіденційність, і цілісність даних (Authenticated Encryption)
+  algorithm: AES-256-GCM
+  # Authenticated Encryption
+  # nonce (IV) для GCM повинен бути унікальним і випадковим при кожному шифруванні
+  nonce_strategy:
+    type: random_unique
+    length_bytes: 12
+  # Додаткові поля, які включаються в AAD для цілісності
+  aad:
+    fields: [tenant_id, record_id]
+  # nonce зберігається разом із ciphertext
+    store_nonce_with_ciphertext: true
+  key_management:
+    # Ключ шифрування ніколи не повинен бути в коді. Provider може бути AWS KMS, Google KMS, HashiCorp Vault, HSM
+    source: kms_or_vault
+    key_id: ${ENV_ENC_KEY_ID}
+    rotation_period_days: 90
+  iv_strategy:
+    # Критично для GCM: унікальний IV (nonce) для кожного запису
+    mode: random_unique
+    length_bytes: 12
